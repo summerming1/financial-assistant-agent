@@ -1,0 +1,30 @@
+{
+  "fixture_type": "synthetic_not_market_data",
+  "currency": "USD",
+  "valuation_date": "2026-12-10",
+  "positions": 5,
+  "market_value": 100000,
+  "known_cost_basis": 95000.0,
+  "unrealized_pnl": 5000.0,
+  "unrealized_pnl_over_cost": 0.0526315789,
+  "weights": {
+    "SPY": 0.35,
+    "QQQ": 0.25,
+    "NVDA": 0.15,
+    "GLD": 0.1,
+    "BND": 0.15
+  },
+  "top_3_weight": 0.75,
+  "historical_actual_portfolio_return": null,
+  "scenario_for_v0_2_only": {
+    "user_defined_shocks": {
+      "SPY": -0.1,
+      "QQQ": -0.15,
+      "NVDA": -0.25,
+      "GLD": 0.05,
+      "BND": 0.02
+    },
+    "theoretical_return": -0.102,
+    "theoretical_end_value": 89800
+  }
+}

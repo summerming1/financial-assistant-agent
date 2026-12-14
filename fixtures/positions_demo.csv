@@ -1,0 +1,6 @@
+symbol,asset_type,quantity,average_cost,currency,market
+SPY,ETF,50,650,USD,US
+QQQ,ETF,50,480,USD,US
+NVDA,stock,100,140,USD,US
+GLD,ETF,40,230,USD,US
+BND,ETF,200,76.5,USD,US

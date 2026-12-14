@@ -1,0 +1,22 @@
+[server]
+address = "127.0.0.1"
+headless = true
+maxUploadSize = 1
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#106e5b"
+backgroundColor = "#f6f8f6"
+secondaryBackgroundColor = "#edf2ef"
+textColor = "#173e34"
+borderColor = "#dce6e0"
+baseRadius = "0.8rem"
+font = "sans serif"

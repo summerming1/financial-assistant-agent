@@ -44,7 +44,7 @@ font-size:15px;padding:15px 0;list-style:none}
 .fl .preview>div{background:#f6f9f7;padding:15px;border-radius:12px;font-size:14px}
 .fl .preview b{font-size:16px;display:block;margin-bottom:8px}.fl .round{padding:6px 11px;color:#0a604e;background:#def4eb;border-radius:9px;font-size:13px}
 .fl .score{font-size:29px;font-weight:650;margin:9px 0}.fl .twins{grid-template-columns:1fr 1fr}
-.fl .twins .card:last-child{background:#e4f4eb;border-color:#c5e4d3}
+.fl .twins .card{border-top:3px solid #b9d5cc}
 .fl .effect{display:grid;grid-template-columns:1fr .8fr 1fr 1fr 1fr 1fr 1fr;gap:12px;text-align:right;align-items:center;border-top:1px solid #e6ebe8;padding:13px 0}
 .fl .effect span:first-child{text-align:left;font-weight:600}.fl .effect small{display:block;font-size:12px}
 @media(max-width:950px){.fl .pair{grid-template-columns:1fr 1fr}.fl .symbol small{display:none}.fl .mix{gap:11px}.fl .card,.fl.card{padding:20px}.fl .trail b{font-size:15px}}

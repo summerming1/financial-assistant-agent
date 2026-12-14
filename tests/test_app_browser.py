@@ -122,12 +122,17 @@ def test_confirm_compare_download_and_invalidate(app, width, tmp_path):
             page.keyboard.press("Enter")
             expect(page.locator(".fl details[open]")).to_have_count(1)
             assert download("导出 JSON", "full")["market_value"] == "100000"
-            click("情景试算")
+            click("比较持仓调整前后")
             click("加载示例假设")
             expect(page.get_by_label("转移金额 (USD)")).to_have_value("6000")
             click("比较两个方案")
             expect(body).to_contain_text("少损失 600.00")
+            expect(body).to_contain_text("QQQ 的 -15% − NVDA 的 -25%")
             capture("scenario")
+            if width == 390:
+                page.set_viewport_size({"width": 320, "height": 700})
+                capture("scenario320")
+                page.set_viewport_size({"width": 390, "height": 844})
             result = download("导出试算 JSON", "scenario")
             assert (
                 result["a"]["end_value"],
@@ -139,6 +144,7 @@ def test_confirm_compare_download_and_invalidate(app, width, tmp_path):
             page.get_by_label("转移金额 (USD)").fill("0")
             click("比较两个方案")
             expect(body).to_contain_text("差额为 0")
+            expect(body).to_contain_text("持仓未调整")
             assert download("导出试算 JSON", "zero")["difference"] == "0"
             click("返回持仓")
             click("投资日志")
@@ -178,6 +184,7 @@ def test_confirm_compare_download_and_invalidate(app, width, tmp_path):
             upload(b"bad,headers\ninvalid,csv")
             expect(page.locator('[data-testid="stAlert"]')).to_be_visible()
             expect(button("确认并计算")).to_have_count(0)
+            expect(page.get_by_text("CSV 需要哪些列？", exact=True)).to_be_visible()
             expect(button("导出 JSON")).to_have_count(0)
             click("清空")
             expect(button("清空")).to_have_count(0)

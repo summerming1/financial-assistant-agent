@@ -29,7 +29,13 @@ def navigate(name="我的持仓"):
 
 
 def invalidate():
-    for key in ("valuation", "scenario_result", "scenario_form", "example_loaded"):
+    for key in (
+        "valuation",
+        "scenario_result",
+        "scenario_form",
+        "example_loaded",
+        "preview_fingerprint",
+    ):
         s.pop(key, None)
     navigate()
 
@@ -63,10 +69,6 @@ def review_again():
     s.upload_epoch += 1
 
 
-def choose_example():
-    change_input(fixture("positions_demo.csv"), "示例持仓", replace_widget=True)
-
-
 def show_source(report):
     st.caption(
         f"{report['valuation_date']}　·　合成价格演示　·　{report['source']}　·　"
@@ -80,19 +82,36 @@ def preview_screen(prices):
         "导入持仓，用固定的合成价格核对市值和未实现盈亏。仅在本机会话处理，请勿上传账户凭据。"
     )
     key = f"upload_{s.upload_epoch}"
+    if prices is None:
+        st.error("本机缺少示例文件，请检查安装。恢复价格快照后请重新核对持仓。")
+        st.button("重新读取价格")
+        if s.positions_data is not None:
+            st.button("清空", on_click=clear_portfolio)
+        return
     with st.container(border=True):
         st.file_uploader(
             "选择本地 CSV", type=["csv"], key=key, on_change=upload_changed, args=(key,)
         )
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.button("使用示例持仓", on_click=choose_example)
             for name, label in [
                 ("positions_demo.csv", "下载示例 CSV"),
                 ("positions_missing_bnd_cost.csv", "下载缺成本示例"),
             ]:
+                try:
+                    sample = fixture(name)
+                except ValueError:
+                    st.caption(f"{label}暂不可用，仍可上传本地文件。")
+                    continue
+                if name == "positions_demo.csv":
+                    st.button(
+                        "使用示例持仓",
+                        on_click=change_input,
+                        args=(sample, "示例持仓"),
+                        kwargs={"replace_widget": True},
+                    )
                 st.download_button(
                     label,
-                    fixture(name),
+                    sample,
                     name,
                     "text/csv",
                     type="tertiary",
@@ -101,15 +120,15 @@ def preview_screen(prices):
         st.caption(
             "US / USD　·　支持 SPY、QQQ、NVDA、GLD 和 BND。上传文件需为 UTF-8，最多 1 MiB。"
         )
+    with st.expander("CSV 需要哪些列？"):
+        st.code(
+            "symbol,asset_type,quantity,average_cost,currency,market\nSPY,ETF,50,605.42,USD,US",
+            language=None,
+        )
+        st.write(
+            "每项资产一行。单位成本未知时留空，不能用 0 代替。NVDA 的类型填 stock，其他四项填 ETF。"
+        )
     if s.positions_data is None:
-        with st.expander("CSV 需要哪些列？"):
-            st.code(
-                "symbol,asset_type,quantity,average_cost,currency,market\nSPY,ETF,50,605.42,USD,US",
-                language=None,
-            )
-            st.write(
-                "每项资产一行。单位成本未知时留空，不能用 0 代替。NVDA 的类型填 stock，其他四项填 ETF。"
-            )
         return
     if "snapshot_select" not in s:
         s.snapshot_select = s.pricing
@@ -123,9 +142,14 @@ def preview_screen(prices):
     try:
         draft = preview(s.positions_data, prices)
     except ValueError as error:
+        s.pop("preview_fingerprint", None)
         st.error(str(error))
         st.button("清空", on_click=clear_portfolio)
         return
+    shown = s.get("preview_fingerprint")
+    s.preview_fingerprint = draft["input_fingerprint"]
+    if shown and shown != s.preview_fingerprint:
+        st.warning("预览后的持仓或价格已变化，请重新核对本页数据再确认。")
     st.caption(f"当前输入为{s.input_label}　·　合成价格演示，不代表当日真实市场。")
     show_source(draft)
     st.html(preview_rows(draft))
@@ -140,7 +164,7 @@ def preview_screen(prices):
             "缺 " + "、".join(draft["missing_costs"]) + " 成本，无法计算完整盈亏。"
         )
     with st.container(horizontal=True):
-        if st.button("确认并计算", type="primary"):
+        if st.button("确认并计算", type="primary") and shown == s.preview_fingerprint:
             s.valuation = evaluate(s.positions_data, prices)
             st.rerun()
         st.button("取消并清空", on_click=clear_portfolio)
@@ -156,8 +180,12 @@ def positions_screen(report):
             "application/json",
             on_click="ignore",
         )
-        st.button("导入持仓", type="primary", on_click=review_again)
+        st.button("导入持仓", on_click=review_again)
     show_source(report)
+    if os.getenv("FOLIO_SCENARIOS", "1") != "0" and not report["missing_prices"]:
+        st.button(
+            "比较持仓调整前后", type="primary", on_click=navigate, args=("情景试算",)
+        )
     st.html(overview(report))
     with st.container(horizontal=True, vertical_alignment="center"):
         st.button("更换价格快照", on_click=review_again)
@@ -175,9 +203,16 @@ def positions_screen(report):
 
 
 def main():
-    prices = fixture(
-        "prices_demo.csv" if s.pricing == "完整价格" else "prices_missing_bnd.csv"
-    )
+    try:
+        prices = fixture(
+            "prices_demo.csv" if s.pricing == "完整价格" else "prices_missing_bnd.csv"
+        )
+    except ValueError:
+        prices = None
+        previous_section = s.section
+        invalidate()
+        if previous_section in ("投资日志", "事件事实"):
+            navigate(previous_section)
     report = s.get("valuation")
     if report and (
         s.positions_data is None
@@ -185,6 +220,7 @@ def main():
         or report["input_fingerprint"] != fingerprint(s.positions_data, prices)
     ):
         invalidate()
+        st.warning("持仓或价格发生变化，旧结果已失效。请重新核对后再计算。")
         report = None
     pages = ["我的持仓"]
     if report and os.getenv("FOLIO_SCENARIOS", "1") != "0":
@@ -201,7 +237,9 @@ def main():
             width="stretch",
         )
         if report:
-            with st.container(horizontal=True, width="content", key="tools", gap="xsmall"):
+            with st.container(
+                horizontal=True, width="content", key="tools", gap="xsmall"
+            ):
                 for name in pages:
                     st.button(
                         name,

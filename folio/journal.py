@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import date
 from decimal import Decimal
 
@@ -32,7 +33,11 @@ def _date(value, at):
 def _validate(reason, operator, threshold):
     if not isinstance(reason, str) or not reason.strip() or len(reason) > 240:
         raise ValueError("请用 1 至 240 字说明关注原因。")
-    if any(ord(char) < 32 and char != "\n" for char in reason):
+    if not any(unicodedata.category(c)[0] in "LNPS" for c in reason):
+        raise ValueError("请填写可以阅读的关注原因。")
+    if any((unicodedata.category(c) in {"Cc", "Cs"} and c != "\n")
+           or unicodedata.bidirectional(c) in {"LRO", "RLO", "LRE", "RLE", "PDF", "RLI", "LRI", "FSI", "PDI"}
+           for c in reason):
         raise ValueError("关注原因包含控制字符。")
     if not isinstance(operator, str) or operator not in OPERATORS:
         raise ValueError("请选择低于或高于。")
@@ -54,6 +59,10 @@ class Journal:
     @property
     def current(self):
         return self.versions[-1] if self.versions else None
+
+    @property
+    def remaining_actions(self):
+        return MAX_ACTIONS - len(self.actions)
 
     def _record(self, kind, **fields):
         if len(self.actions) >= MAX_ACTIONS:

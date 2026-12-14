@@ -48,7 +48,7 @@ def _source(item):
 def _facts(view, detail):
     fact = view["current"]
     with st.container(border=True, key="demo_facts"):
-        st.subheader("甲公司 · 单项事实" if detail else "与我的持仓有关的变化")
+        st.subheader("甲公司 · 单项事实" if detail else "虚构持仓的变化")
         if fact:
             changed = fact["status"] == "corrected"
             label = "已更正" if changed else "初稿"
@@ -223,6 +223,8 @@ def _log(book):
         st.html(
             f'<div class="fl"><div class="{tag}"><strong>{status}</strong>　·　判断 v{rule["version"]}</div></div>'
         )
+        if rule["state"] != "closed" and date.fromisoformat(rule["due"]) <= instant(book.now).date():
+            st.warning("已到复查日，请核对判断。日期到期与条件触发分开记录。")
         st.caption(f"上次检查 {_time(rule['checked_at'])} · 复查日 {rule['due']}")
         if st.session_state.get("demo_imported"):
             st.caption("导入记录 · 用户自述，文件不证明记录时间或作者。")
@@ -239,7 +241,9 @@ def _log(book):
             )
             st.button("导入日志", on_click=_panel, args=("import",))
         _version_detail(book, rule)
-        if rule["state"] != "closed":
+        if not book.remaining_actions:
+            st.caption("本次日志已达上限，仍可回看、下载或导入其他日志。")
+        elif rule["state"] != "closed":
             start = instant(book.now).date()
             due = st.date_input(
                 "更新复查日",
@@ -276,6 +280,8 @@ def render_events(journal_enabled=True, *, on_return=None):
     if not journal_enabled and panel in ("edit", "import"):
         panel = "home"
     st.html("<style>.st-key-demo_log,.st-key-demo_facts,.st-key-demo_start{background:white}</style>")
+    if journal_enabled and not book.remaining_actions and panel == "edit":
+        panel = "home"
     with _buttons():
         st.markdown("**虚构企业 · DEMO-A**　甲公司 · 独立演示持仓 1 项")
         readonly = st.toggle("只读回看", key="demo_past")
@@ -296,7 +302,7 @@ def render_events(journal_enabled=True, *, on_return=None):
         at = book.now
         with _buttons():
             st.markdown(f"当前演示时点　**{_time(at)}**", width="content")
-            if book.now != CLOCK[-1] and panel not in ("edit", "import"):
+            if book.now != CLOCK[-1] and panel not in ("edit", "import") and book.remaining_actions:
                 st.button("推进演示时间", on_click=_advance)
                 st.caption(f"下一个时点　{_time(CLOCK[CLOCK.index(book.now) + 1])}")
     if readonly:
@@ -304,6 +310,11 @@ def render_events(journal_enabled=True, *, on_return=None):
         return
     if notice := st.session_state.pop("demo_notice", ""):
         st.info(notice)
+    if journal_enabled and book.remaining_actions <= 3:
+        if not book.remaining_actions:
+            st.warning("日志已满。当前记录只读，请先导出日志。新建会话可重新体验。")
+        else:
+            st.caption(f"本次演示还可记录 {book.remaining_actions} 次操作，包括推进时钟。请及时导出。")
     if book.now == CLOCK[-1]:
         st.caption("已到最后一个演示时点。只读回看可核对历史，另开会话可从头体验。")
     if not journal_enabled:

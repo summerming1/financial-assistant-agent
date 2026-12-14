@@ -40,6 +40,8 @@ def _form(report):
         for k, v in draft.items():
             s[f"sc_{k}"] = v
         s.example_loaded = True
+    if s.get("example_loaded"):
+        st.caption("当前使用示例假设，修改任意条件后按用户输入记录。")
     if not possible:
         st.caption(
             "示例只填入已持有资产的冲击。未同时持有 NVDA、QQQ 或转出资金不足，不自动代换资产。"
@@ -124,7 +126,7 @@ def _form(report):
 def render_scenario(report, on_return):
     st.title("情景试算")
     st.caption(
-        f"自定假设　·　{report['valuation_date']}　·　合成快照 {report['source']}　·　当前资本 {fmt(report['market_value'])} USD"
+        f"单期冲击　·　{report['valuation_date']}　·　合成快照 {report['source']}　·　当前资本 {fmt(report['market_value'])} USD"
     )
     if report["missing_prices"]:
         st.warning(
@@ -144,12 +146,8 @@ def render_scenario(report, on_return):
             _form(report)
         else:
             origin = "示例假设" if result["source"] == "example" else "用户自定假设"
-            move = (
-                f"{result['from_symbol']} → {result['to_symbol']} · {fmt(result['amount'])} USD"
-                if result["from_symbol"]
-                else "持仓未调整"
-            )
-            st.write(move)
+            if result["from_symbol"]:
+                st.write(f"{result['from_symbol']} → {result['to_symbol']} · {fmt(result['amount'])} USD")
             st.html(comparison(result))
             st.caption(
                 f"{origin}　·　{result['created_at']}　·　{result['algorithm_version']}"

@@ -119,19 +119,35 @@ def overview(r):
 def comparison(result):
     d = Decimal(result["difference"])
     a, b = [Decimal(result[k]["impact"]) for k in ("a", "b")]
-    amt = escape(fmt(abs(d)))
+    absolute = d.copy_abs()
+    amt = escape(format(absolute, "f") if 0 < absolute < Decimal("0.01") else fmt(absolute))
     if not d:
         verdict = "两方案期末值相同，差额为 0 美元"
     elif max(a, b) < 0:
         verdict = f"B 比 A {'少' if d > 0 else '多'}损失 {amt} 美元，两者均为亏损"
     else:
         verdict = f"B 的期末值比 A {'高' if d > 0 else '低'} {amt} 美元"
+    notes = []
+    if not result["from_symbol"]:
+        notes.append("持仓未调整，A 与 B 的市值分配相同。")
+    elif not d:
+        notes.append("转出和转入的两项冲击相同，转移市值不改变期末总额。")
+    else:
+        rates = {r["symbol"]: r["shock_pct"] for r in result["rows"]}
+        src, dst = result["from_symbol"], result["to_symbol"]
+        notes.append(f"差额 = {result['amount']} ×（{dst} 的 {rates[dst]}% − {src} 的 {rates[src]}%）。")
+    if filled := result.get("zero_filled_symbols"):
+        notes.append("未填按 0% 计算的资产为 " + "、".join(filled) + "。")
+    notes.append("差额按未舍入金额计算，页面金额通常显示到分。")
+    explanation = "<br>".join(escape(note) for note in notes)
     blocks, effects = [], []
     for key, name in (("a", "A · 当前持仓"), ("b", "B · 调整草案")):
         s = result[key]
+        floor = min(Decimal(row["impact_" + key]) for row in result["rows"])
+        lowest = ("损失最大　" + "、".join(s["worst_symbols"])) if floor < 0 else "没有单项出现损失"
         blocks.append(f"""<div class="card"><small>{name}</small><div class="score">{signed(s["impact"])}
         <small>（{signed(s["rate"], pct=True)}）</small></div>期末值　<b>{escape(fmt(s["end_value"]))}</b>
-        <br><small>影响最低　{escape("、".join(s["worst_symbols"]))}</small></div>""")
+        <br><small>{escape(lowest)}</small></div>""")
     for row in result["rows"]:
         effects.append(f"""<div class="effect"><span>{escape(row["symbol"])}</span>
         <span><small>冲击</small>{escape(row["shock_pct"])}%</span>
@@ -140,4 +156,4 @@ def comparison(result):
         <span><small>差额贡献</small><b>{signed(row["difference"])}</b></span></div>""")
     return f"""<div class="fl"><div class="head">在这些假设下，{verdict}</div>
     <div class="pair twins">{"".join(blocks)}</div><div class="card"><div class="head">差额从哪里来<small>USD · B − A</small></div>
-    {"".join(effects)}</div></div>"""
+    <p>{explanation}</p>{"".join(effects)}</div></div>"""

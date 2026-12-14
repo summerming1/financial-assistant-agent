@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 
 from .valuation import ALGORITHM_VERSION as VALUATION_VERSION
-from .valuation import ASSETS, SOURCE, decimal_text
+from .valuation import AMOUNT, ASSETS, SOURCE, decimal_text
 
-ALGORITHM_VERSION = "scenario_v1"
+ALGORITHM_VERSION = "scenario_v1.1"
 EXAMPLE_SHOCKS = {"SPY": "-10", "QQQ": "-15", "NVDA": "-25", "GLD": "5", "BND": "2"}
 PERCENT = re.compile(r"[+-]?[0-9]{1,4}(?:\.[0-9]{1,4})?")
 TRANSFER = re.compile(r"[0-9]{1,25}(?:\.[0-9]{1,16})?")
@@ -27,15 +27,31 @@ def _baseline(report: dict) -> dict[str, Decimal]:
         raise ValueError("请先确认当前合成价格快照并完成估值。")
     if report["missing_prices"] or not report["market_value"]:
         raise ValueError("价格覆盖不完整，请更换价格快照并重新确认。")
-    values = {r["symbol"]: Decimal(r["market_value"]) for r in report["rows"]}
+    rows = report.get("rows")
+    if not isinstance(rows, list) or not rows or len(rows) > len(ASSETS):
+        raise ValueError("请重新核对持仓明细。")
+    values = {}
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("symbol"), str)
+            or row["symbol"] not in ASSETS
+            or row["symbol"] in values
+            or any(
+                not isinstance(row.get(k), str) or not AMOUNT.fullmatch(row[k])
+                for k in ("quantity", "close")
+            )
+        ):
+            raise ValueError("请重新核对持仓明细与价格。")
+        value = Decimal(row["quantity"]) * Decimal(row["close"])
+        if row.get("market_value") != decimal_text(value):
+            raise ValueError(f"{row['symbol']} 市值与数量、价格不一致，请重新估值。")
+        values[row["symbol"]] = value
     if (
-        not values
-        or not values.keys() <= ASSETS.keys()
-        or len(values) != len(report["rows"])
-        or len(values) != report["positions"]
+        len(values) != report["positions"]
         or len(values) != report["priced_count"]
         or any(v <= 0 for v in values.values())
-        or sum(values.values()) != Decimal(report["market_value"])
+        or decimal_text(sum(values.values())) != report["market_value"]
     ):
         raise ValueError("已确认快照的持仓与总市值不一致，请重新估值。")
     return values
@@ -176,8 +192,11 @@ def compare(
             "created_at": when.astimezone(UTC).isoformat(timespec="seconds"),
             "zero_rest": zero_rest,
             "capital": decimal_text(capital),
-            "from_symbol": from_symbol,
-            "to_symbol": to_symbol,
+            "zero_filled_symbols": sorted(
+                k for k in values if not shocks.get(k, "").strip(" \t")
+            ),
+            "from_symbol": from_symbol if moved else None,
+            "to_symbol": to_symbol if moved else None,
             "amount": decimal_text(moved),
             "a": _summary(a, capital),
             "b": _summary(b, capital),

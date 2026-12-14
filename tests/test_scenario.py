@@ -259,3 +259,41 @@ def test_generated_portfolios_against_exact_fractions():
         assert Fraction(result["a"]["end_value"]) == initial, trial
         assert Fraction(result["b"]["end_value"]) == initial + delta, trial
         assert Fraction(result["difference"]) == delta, trial
+
+
+def test_offsetting_row_errors_do_not_pass_just_because_capital_matches(report):
+    report["rows"][0]["market_value"] = "34000"
+    report["rows"][1]["market_value"] = "26000"
+    with pytest.raises(ValueError, match="市值"):
+        compare(report, RATES)
+
+
+def test_explicit_zero_distinct_from_filled_zero_and_zero_move(report):
+    result = compare(
+        report, {"SPY": "0", "QQQ": " "}, "SPY", "BND", "0.00", zero_rest=True
+    )
+    assert result["zero_filled_symbols"] == ["BND", "GLD", "NVDA", "QQQ"]
+    assert result["from_symbol"] is None and result["to_symbol"] is None
+    assert result["a"] == result["b"]
+    from folio.display import comparison
+
+    assert "持仓未调整" in comparison(result)
+    assert "未填按 0%" in comparison(result)
+
+
+def test_equal_shocks_with_nonzero_transfer_are_explained(report):
+    from folio.display import comparison
+
+    result = compare(
+        report, {"SPY": "-10", "BND": "-10"}, "SPY", "BND", "100", zero_rest=True
+    )
+    assert "两项冲击相同" in comparison(result)
+    assert result["difference"] == "0"
+
+
+def test_tiny_difference_is_computed_before_display_rounding(report):
+    from folio.display import comparison
+
+    result = compare(report, {"SPY": "-1"}, "SPY", "BND", "0.01", zero_rest=True)
+    assert result["difference"] == "0.0001"
+    assert "0.0001 美元" in comparison(result)

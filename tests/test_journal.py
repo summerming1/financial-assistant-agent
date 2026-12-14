@@ -187,3 +187,22 @@ def test_largest_session_roundtrip_and_overflow_are_bounded():
     with pytest.raises(ValueError):
         book.advance()
     assert book.dump() == before
+
+
+def test_whitespace_control_characters_and_invisible_notes_are_rejected():
+    for text in ("\u200b", "\u200b \u200b", "\ufeff", "abc\u202e USD"):
+        book = Journal()
+        with pytest.raises(ValueError):
+            book.save(text, "<", "40", DUE)
+        assert book.current is None and not book.actions
+
+
+def test_exhausted_log_remains_readable_exportable_and_does_not_advance():
+    book = started()
+    for _ in range(63):
+        book.respond("继续观察", DUE)
+    assert book.remaining_actions == 0
+    before = book.dump()
+    with pytest.raises(ValueError):
+        book.advance()
+    assert before == load_journal(before).dump() == book.dump()
